@@ -99,11 +99,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const res = await fetch('/api/auth/me', {
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || 'Failed to load workspace session.');
+    const text = await res.text();
+    let data: { error?: string; user?: AppUserProfile; workspaces?: WorkspaceSummary[] } = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      throw new Error(`Session server returned an unexpected response (${res.status}). Check /api/health.`);
     }
-    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Failed to load workspace session.');
+    }
+    if (!data.user) {
+      throw new Error('Failed to load workspace session.');
+    }
     setUser(data.user);
     setWorkspaces(data.workspaces || []);
     setActiveWorkspaceId((prev) => {

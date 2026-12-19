@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/db/index.ts';
@@ -25,6 +25,14 @@ import { requireAuth, requireCompanyPortal, type AuthRequest } from '../middlewa
 import { recordAuditLog } from '../services/audit.ts';
 
 export const ecosystemAuthRouter = Router();
+
+function asyncHandler<T extends Request = Request>(
+  fn: (req: T, res: Response, next: NextFunction) => Promise<void>,
+) {
+  return (req: T, res: Response, next: NextFunction) => {
+    void fn(req, res, next).catch(next);
+  };
+}
 
 function getExtraBlocklist(): string[] {
   const raw = process.env['CORPORATE_EMAIL_BLOCKLIST_EXTRA'] || '';
@@ -55,7 +63,7 @@ ecosystemAuthRouter.get('/auth/config', (_req, res) => {
 // CORPORATE EMAIL OTP + REGISTRATION + LOGIN (No Google Login allowed here)
 // =========================================================================
 
-ecosystemAuthRouter.post('/auth/company/send-otp', async (req, res) => {
+ecosystemAuthRouter.post('/auth/company/send-otp', asyncHandler(async (req, res) => {
   const schema = z.object({
     email: z.string().email(),
     website: z.string().min(3),
@@ -92,9 +100,9 @@ ecosystemAuthRouter.post('/auth/company/send-otp', async (req, res) => {
     expiresInSeconds: result.expiresInSeconds,
     ...(result.demoOtpCode ? { demoOtpCode: result.demoOtpCode } : {}),
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/company/register', async (req, res) => {
+ecosystemAuthRouter.post('/auth/company/register', asyncHandler(async (req, res) => {
   const schema = z.object({
     legalName: z.string().min(2).max(160),
     website: z.string().min(4).max(200),
@@ -266,9 +274,9 @@ ecosystemAuthRouter.post('/auth/company/register', async (req, res) => {
     notice:
       'Company workspace created. Email OTP is currently paused; domain verification or review is still required before publishing public vacancies.',
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/company/login', async (req, res) => {
+ecosystemAuthRouter.post('/auth/company/login', asyncHandler(async (req, res) => {
   const schema = z.object({
     email: z.string().email(),
     password: z.string().min(1),
@@ -318,9 +326,9 @@ ecosystemAuthRouter.post('/auth/company/login', async (req, res) => {
       emailVerified: user.emailVerified,
     },
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/company/forgot-password', async (req, res) => {
+ecosystemAuthRouter.post('/auth/company/forgot-password', asyncHandler(async (req, res) => {
   const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Valid email is required.' });
@@ -342,9 +350,9 @@ ecosystemAuthRouter.post('/auth/company/forgot-password', async (req, res) => {
     message: 'If an eligible company account matches that email, a reset verification code has been issued.',
     ...(result.demoOtpCode ? { demoOtpCode: result.demoOtpCode } : {}),
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/company/reset-password', async (req, res) => {
+ecosystemAuthRouter.post('/auth/company/reset-password', asyncHandler(async (req, res) => {
   const schema = z.object({
     email: z.string().email(),
     otpCode: z.string().regex(/^\d{6}$/),
@@ -375,9 +383,9 @@ ecosystemAuthRouter.post('/auth/company/reset-password', async (req, res) => {
     .set({ passwordHash: hashPassword(parsed.data.newPassword), updatedAt: new Date() })
     .where(eq(users.id, user.id));
   res.json({ ok: true, message: 'Password updated. You can now sign in.' });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/company/verify-domain', requireAuth, requireCompanyPortal, async (req: AuthRequest, res) => {
+ecosystemAuthRouter.post('/auth/company/verify-domain', requireAuth, requireCompanyPortal, asyncHandler<AuthRequest>(async (req, res) => {
   const workspaceId = (req.headers['x-workspace-id'] as string | undefined) || '';
   if (!workspaceId) {
     res.status(400).json({ error: 'Workspace ID header is required.' });
@@ -431,13 +439,13 @@ ecosystemAuthRouter.post('/auth/company/verify-domain', requireAuth, requireComp
   }
 
   res.json({ verified: false, details, dnsTxtToken: cp.dnsTxtToken, companyProfile: cp });
-});
+}));
 
 // =========================================================================
 // APPLICANT REGISTRATION (Email OTP + Phone OTP + Password) & LOGIN
 // =========================================================================
 
-ecosystemAuthRouter.post('/auth/applicant/send-email-otp', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/send-email-otp', asyncHandler(async (req, res) => {
   const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please enter a valid email address.' });
@@ -458,9 +466,9 @@ ecosystemAuthRouter.post('/auth/applicant/send-email-otp', async (req, res) => {
     expiresInSeconds: result.expiresInSeconds,
     ...(result.demoOtpCode ? { demoOtpCode: result.demoOtpCode } : {}),
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/applicant/verify-email', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/verify-email', asyncHandler(async (req, res) => {
   const parsed = z.object({ email: z.string().email(), code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please provide your email and 6-digit code.' });
@@ -476,9 +484,9 @@ ecosystemAuthRouter.post('/auth/applicant/verify-email', async (req, res) => {
     return;
   }
   res.json({ ok: true, emailVerified: true });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/applicant/send-phone-otp', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/send-phone-otp', asyncHandler(async (req, res) => {
   const parsed = z.object({ phone: z.string().min(8).max(24) }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please enter a valid phone number including country code (e.g. +919876543210).' });
@@ -499,9 +507,9 @@ ecosystemAuthRouter.post('/auth/applicant/send-phone-otp', async (req, res) => {
     expiresInSeconds: result.expiresInSeconds,
     ...(result.demoOtpCode ? { demoOtpCode: result.demoOtpCode } : {}),
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/applicant/verify-phone', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/verify-phone', asyncHandler(async (req, res) => {
   const parsed = z.object({ phone: z.string().min(8).max(24), code: z.string().regex(/^\d{6}$/) }).safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Please provide your phone number and 6-digit SMS code.' });
@@ -517,9 +525,9 @@ ecosystemAuthRouter.post('/auth/applicant/verify-phone', async (req, res) => {
     return;
   }
   res.json({ ok: true, phoneVerified: true });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/applicant/register', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/register', asyncHandler(async (req, res) => {
   const schema = z.object({
     fullName: z.string().min(2).max(120),
     email: z.string().email(),
@@ -630,9 +638,9 @@ ecosystemAuthRouter.post('/auth/applicant/register', async (req, res) => {
     },
     profile,
   });
-});
+}));
 
-ecosystemAuthRouter.post('/auth/applicant/login', async (req, res) => {
+ecosystemAuthRouter.post('/auth/applicant/login', asyncHandler(async (req, res) => {
   const schema = z.object({
     email: z.string().regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/),
     password: z.string().min(1),
@@ -689,10 +697,10 @@ ecosystemAuthRouter.post('/auth/applicant/login', async (req, res) => {
       phoneVerified: user.phoneVerified,
     },
   });
-});
+}));
 
 // Optional Google Sign-In bridge specifically for Applicants (creates applicant profile, NEVER recruiter access)
-ecosystemAuthRouter.post('/auth/applicant/google-sync', requireAuth, async (req: AuthRequest, res) => {
+ecosystemAuthRouter.post('/auth/applicant/google-sync', requireAuth, asyncHandler<AuthRequest>(async (req, res) => {
   const u = req.appUser!;
   const [existing] = await db
     .select()
@@ -719,4 +727,4 @@ ecosystemAuthRouter.post('/auth/applicant/google-sync', requireAuth, async (req:
   }
 
   res.json({ ok: true, profile: existing, isNew: false });
-});
+}));

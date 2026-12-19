@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Building2, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { BrandMark } from '../components/common/BrandMark';
 import { Button } from '../components/common/Ui';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, type AppUserProfile } from '../context/AuthContext';
 import { checkDomainMatchesWebsite, validateCorporateEmail } from '../lib/ecosystem';
 
 export function CompanyLoginPage() {
@@ -25,8 +25,14 @@ export function CompanyLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, rememberMe }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sign-in failed.');
+      const text = await res.text();
+      let data: { error?: string; token?: string; user?: AppUserProfile } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error(`Server returned an unexpected response (${res.status}). Check /api/health and Vercel function logs.`);
+      }
+      if (!res.ok || !data.token || !data.user) throw new Error(data.error || 'Sign-in failed.');
       await setCustomSession({
         token: data.token,
         user: data.user,
@@ -180,8 +186,14 @@ export function CompanyRegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Company registration failed.');
+      const text = await res.text();
+      let data: { error?: string; token?: string; user?: AppUserProfile; workspaceId?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error(`Server returned an unexpected response (${res.status}). Check /api/health and Vercel function logs.`);
+      }
+      if (!res.ok || !data.token || !data.user) throw new Error(data.error || 'Company registration failed.');
       await setCustomSession({
         token: data.token,
         user: data.user,

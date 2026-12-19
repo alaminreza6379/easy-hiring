@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, GraduationCap } from 'lucide-react';
 import { BrandMark } from '../components/common/BrandMark';
 import { Button } from '../components/common/Ui';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, type AppUserProfile } from '../context/AuthContext';
 import { ENGINEERING_DISCIPLINES } from '../lib/ecosystem';
 import { getAuthToken } from '../lib/firebase';
 
@@ -25,8 +25,14 @@ export function ApplicantLoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sign-in failed.');
+      const text = await res.text();
+      let data: { error?: string; token?: string; user?: AppUserProfile } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error(`Server returned an unexpected response (${res.status}). Check /api/health and Vercel function logs.`);
+      }
+      if (!res.ok || !data.token || !data.user) throw new Error(data.error || 'Sign-in failed.');
       await setCustomSession({
         token: data.token,
         user: data.user,
@@ -189,8 +195,14 @@ export function ApplicantRegisterPage() {
           primaryInterests: form.primaryInterests.split(',').map((s) => s.trim()).filter(Boolean),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Registration failed.');
+      const text = await res.text();
+      let data: { error?: string; token?: string; user?: AppUserProfile } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error(`Server returned an unexpected response (${res.status}). Check /api/health and Vercel function logs.`);
+      }
+      if (!res.ok || !data.token || !data.user) throw new Error(data.error || 'Registration failed.');
       await setCustomSession({
         token: data.token,
         user: data.user,
