@@ -1,0 +1,6 @@
+{
+  "name": "EasyHiring",
+  "description": "Evidence-backed AI recruitment operating system for screening resumes, comparing candidates, managing pipelines, and generating job advertisements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
