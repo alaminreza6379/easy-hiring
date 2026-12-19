@@ -5,22 +5,6 @@ dotenv.config();
 
 const databaseUrl = process.env['DATABASE_URL'];
 
-if (databaseUrl) {
-  const isSupabase = databaseUrl.includes('supabase');
-
-  export default defineConfig({
-    schema: './src/db/schema.ts',
-    out: './drizzle',
-    dialect: 'postgresql',
-    schemaFilter: ['public'],
-    dbCredentials: {
-      url: databaseUrl,
-      ssl: isSupabase ? 'require' : undefined,
-    },
-    verbose: true,
-  });
-}
-
 const sqlHost = process.env['SQL_HOST'];
 const sqlDbName = process.env['SQL_DB_NAME'];
 const user = process.env['SQL_ADMIN_USER'];
