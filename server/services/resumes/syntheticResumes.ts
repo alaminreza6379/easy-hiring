@@ -1,5 +1,3 @@
-import PDFDocument from 'pdfkit';
-
 export interface SyntheticResumeSpec {
   id: string;
   filename: string;
@@ -216,7 +214,8 @@ Required qualifications:
   preferredSkills: ['Go', 'Redis', 'AWS', 'OpenTelemetry', 'Kafka'],
 };
 
-export function generateSyntheticResumePdf(spec: SyntheticResumeSpec): Promise<Buffer> {
+export async function generateSyntheticResumePdf(spec: SyntheticResumeSpec): Promise<Buffer> {
+  const { default: PDFDocument } = await import('pdfkit');
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: 'LETTER', margin: 54 });
     const chunks: Buffer[] = [];

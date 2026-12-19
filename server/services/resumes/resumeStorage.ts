@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import mammoth from 'mammoth';
-import { extractText, getDocumentProxy } from 'unpdf';
 
 const STORAGE_ROOT = path.resolve(process.cwd(), 'storage', 'resumes');
 
@@ -144,6 +143,7 @@ export async function extractResumeText(
 ): Promise<ExtractedResumeContent> {
   try {
     if (detectedType === 'pdf') {
+      const { extractText, getDocumentProxy } = await import('unpdf');
       const pdf = await getDocumentProxy(new Uint8Array(buffer));
       const { totalPages, text } = await extractText(pdf, { mergePages: false });
       const pageTexts = Array.isArray(text) ? text : [String(text ?? '')];
