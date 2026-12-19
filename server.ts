@@ -51,6 +51,12 @@ app.use('/api/*', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found.' });
 });
 
+// Centralized error handler (runs on both local and Vercel serverless)
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  console.error('Unhandled server error:', err instanceof Error ? err.message : err);
+  res.status(500).json({ error: 'An unexpected server error occurred.' });
+});
+
 async function startServer() {
   // Seed default platform catalog & engineering question bank lazily without blocking boot
   void ensureGlobalPlatformCatalog();
@@ -73,18 +79,16 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  // Centralized error handler
-  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    console.error('Unhandled server error:', err instanceof Error ? err.message : err);
-    res.status(500).json({ error: 'An unexpected server error occurred.' });
-  });
-
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`EasyHiring server listening on http://localhost:${PORT}`);
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start EasyHiring server:', err);
-  process.exit(1);
-});
+if (!process.env['VERCEL']) {
+  startServer().catch((err) => {
+    console.error('Failed to start EasyHiring server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;
